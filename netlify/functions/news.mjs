@@ -5,7 +5,7 @@ const ITEM_STORE_KEY = "news-items";
 const CATEGORY_STORE_KEY = "news-categories";
 
 export default async (request) => {
-  const store = getStore(STORE_NAME);
+  const store = getStore({ name: STORE_NAME, consistency: 'strong' });
 
   if (request.method === "GET") {
     return jsonResponse(await readState(store));
@@ -33,6 +33,9 @@ export default async (request) => {
   }
 
   if (request.method === "PUT") {
+    if (payload?.resource === "order") {
+      return handleMoveItem(store, payload);
+    }
     if (payload?.resource === "category") {
       return handleUpdateCategory(store, payload);
     }
@@ -56,6 +59,22 @@ export default async (request) => {
 
   return jsonResponse({ message: "Method desteklenmiyor." }, 405);
 };
+
+async function handleMoveItem(store, payload) {
+  if (typeof payload?.id !== 'string' || !['up', 'down'].includes(payload.direction)) {
+    return jsonResponse({ message: 'Geçersiz sıralama isteği.' }, 400);
+  }
+  const state = await readState(store);
+  const from = state.items.findIndex((item) => item.id === payload.id);
+  if (from < 0) return jsonResponse({ message: 'Haber bulunamadı.' }, 404);
+  const to = from + (payload.direction === 'up' ? -1 : 1);
+  if (to < 0 || to >= state.items.length) {
+    return jsonResponse({ message: 'Haber bu yönde taşınamaz.' }, 400);
+  }
+  [state.items[from], state.items[to]] = [state.items[to], state.items[from]];
+  await store.setJSON(ITEM_STORE_KEY, state.items);
+  return jsonResponse(state);
+}
 
 async function handleCreateCategory(store, payload) {
   const name = payload?.name?.trim();
@@ -253,8 +272,10 @@ async function handleDeleteItem(store, payload) {
 }
 
 async function readState(store) {
-  const items = await store.get(ITEM_STORE_KEY, { type: "json" });
-  const categories = await store.get(CATEGORY_STORE_KEY, { type: "json" });
+  const [items, categories] = await Promise.all([
+    store.get(ITEM_STORE_KEY, { type: "json" }),
+    store.get(CATEGORY_STORE_KEY, { type: "json" }),
+  ]);
 
   const savedCategories = Array.isArray(categories) ? categories : [];
   return {
