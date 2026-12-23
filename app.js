@@ -10,6 +10,8 @@ let activeCategory = '';
 let adminKey = '';
 let twitterWidgetsPromise;
 let xPreviewObserver;
+let orderSaving = false;
+let navigationCleanup;
 
 function readCachedState() {
   try {
@@ -153,10 +155,42 @@ function renderAdminItems() {
   if (!items.length) return;
   const list = document.createElement('div');
   list.id = 'adminList';
-  list.innerHTML = items.map((item) => `<div class="admin-story"><div><b>${esc(displayTitle(item))}</b><small>${esc(categories().find((c)=>c.id===item.categoryId)?.name || 'Kategorisiz')}</small></div><div class="admin-story-actions"><button class="mini" data-edit-item="${esc(item.id)}">Düzenle</button><button class="mini danger" data-delete-item="${esc(item.id)}">Sil</button></div></div>`).join('');
+  list.innerHTML = items.map((item, index) => `<div class="admin-story"><div><b>${esc(displayTitle(item))}</b><small>${esc(categories().find((c)=>c.id===item.categoryId)?.name || 'Kategorisiz')}</small></div><div class="admin-story-actions"><button class="mini" data-move-item="${esc(item.id)}" data-direction="up" ${index === 0 || orderSaving ? 'disabled' : ''}>↑ Yukarı</button><button class="mini" data-move-item="${esc(item.id)}" data-direction="down" ${index === items.length - 1 || orderSaving ? 'disabled' : ''}>↓ Aşağı</button><button class="mini" data-edit-item="${esc(item.id)}">Düzenle</button><button class="mini danger" data-delete-item="${esc(item.id)}">Sil</button></div></div>`).join('');
   $('#editor').append(list);
   list.querySelectorAll('[data-edit-item]').forEach((button) => button.onclick = () => editItem(button.dataset.editItem));
   list.querySelectorAll('[data-delete-item]').forEach((button) => button.onclick = () => deleteItem(button.dataset.deleteItem));
+  list.querySelectorAll('[data-move-item]').forEach((button) => button.onclick = () => moveItem(button.dataset.moveItem, button.dataset.direction));
+}
+
+async function moveItem(id, direction) {
+  if (orderSaving) return;
+  const from = state.items.findIndex((item) => item.id === id);
+  const to = from + (direction === 'up' ? -1 : 1);
+  if (from < 0 || to < 0 || to >= state.items.length) return;
+  const previous = state.items.slice();
+  [state.items[from], state.items[to]] = [state.items[to], state.items[from]];
+  orderSaving = true;
+  render();
+  let needsRender = true;
+  try {
+    const saved = await request('PUT', {resource:'order', id, direction});
+    needsRender = JSON.stringify(state) !== JSON.stringify(saved);
+    state = saved;
+    cacheState();
+    setError();
+    toast('Haber sırası kaydedildi.');
+  } catch (error) {
+    state.items = previous;
+    setError(error.message);
+  } finally {
+    orderSaving = false;
+    if (needsRender) render();
+    else renderAdminItems();
+    const buttons = [...(document.querySelectorAll('#adminList [data-move-item]'))];
+    const next = buttons.find((button) => button.dataset.moveItem === id && button.dataset.direction === direction && !button.disabled)
+      || buttons.find((button) => button.dataset.moveItem === id && !button.disabled);
+    next?.focus({preventScroll:true});
+  }
 }
 
 function renderCategories() {
@@ -187,12 +221,47 @@ function renderFeed() {
   $('#feed').querySelectorAll('[data-edit-follow]').forEach((button) => button.onclick = () => editFollowup(button.dataset.editFollow));
   observeXPreviews($('#feed'));
   $('#storyIndexList').querySelectorAll('[data-story-target]').forEach((link) => link.onclick = (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const target = document.getElementById(`story-${link.dataset.storyTarget}`);
     if (!target) return;
-    target.focus({preventScroll:true});
-    target.scrollIntoView({behavior:'smooth',block:'start'});
+    navigateToStory(target);
   });
+}
+
+function navigateToStory(target) {
+  navigationCleanup?.();
+  let observer, timer, frame;
+  const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+  const cleanup = () => {
+    observer?.disconnect();
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    events.forEach((event) => window.removeEventListener(event, cleanup));
+    document.documentElement.classList.remove('aligning-story');
+    if (navigationCleanup === cleanup) navigationCleanup = null;
+  };
+  const align = () => {
+    if (!target.isConnected) return cleanup();
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => target.scrollIntoView({behavior:'instant', block:'start'}));
+  };
+  navigationCleanup = cleanup;
+  document.documentElement.classList.add('aligning-story');
+  target.focus({preventScroll:true});
+  history.replaceState(null, '', `#${target.id}`);
+  // X previews reserve their space before loading; correct other layout changes briefly.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (navigationCleanup !== cleanup) return;
+    align();
+    if ('ResizeObserver' in window) {
+      observer = new ResizeObserver(align);
+      observer.observe($('#feed'));
+      observer.observe($('#storyIndex'));
+    }
+    events.forEach((event) => window.addEventListener(event, cleanup, {passive:true}));
+    timer = setTimeout(cleanup, 1500);
+  }));
 }
 
 function renderStoryIndex(items) {
@@ -210,11 +279,13 @@ function render() { renderFilters(); renderFeed(); if (adminKey) renderAdminItem
 async function load() {
   try {
     const incoming = await request();
-    state = { items:Array.isArray(incoming.items)?incoming.items:[], categories:Array.isArray(incoming.categories)&&incoming.categories.length?incoming.categories:DEFAULT_CATEGORIES };
+    const fresh = { items:Array.isArray(incoming.items)?incoming.items:[], categories:Array.isArray(incoming.categories)&&incoming.categories.length?incoming.categories:DEFAULT_CATEGORIES };
+    const changed = JSON.stringify(state) !== JSON.stringify(fresh);
+    state = fresh;
     cacheState();
     $('#connection').textContent = '● Bağlı';
     $('#connection').classList.add('connected');
-    render();
+    if (changed || !$('#feed').children.length) render();
   } catch (error) {
     $('#connection').textContent = '● Bağlantı yok';
     if (state.items.length) return;
