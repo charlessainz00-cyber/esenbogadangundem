@@ -140,7 +140,7 @@ function withTimeout(promise, milliseconds) {
 
 async function showNativeX(preview, id, link) {
   preview.classList.remove('x-embed-failed');
-  preview.innerHTML = '<span class="x-loading">X gönderisi yükleniyor…</span><div class="embed-slot"></div>';
+  preview.innerHTML = '<span class="x-loading">X gönderisi yükleniyor…</span><div class="embed-slot native-x"></div>';
   const slot = preview.querySelector('.embed-slot');
   try {
     const twitter = await withTimeout(loadTwitterWidgets(), 12000);
