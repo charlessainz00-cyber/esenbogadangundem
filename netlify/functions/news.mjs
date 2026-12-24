@@ -87,6 +87,25 @@ async function getXText(id) {
       }
     } catch { /* Fall back to public oEmbed. */ }
   }
+  // Public X embed data can include text and photos missing from oEmbed.
+  try {
+    const endpoint = new URL('https://cdn.syndication.twimg.com/tweet-result');
+    const embedToken = (Number(id) / 1e15 * Math.PI).toString(36).replace(/(0+|\.)/g, '');
+    endpoint.searchParams.set('id', id);
+    endpoint.searchParams.set('token', embedToken);
+    endpoint.searchParams.set('lang', 'tr');
+    const response = await fetch(endpoint, { signal: AbortSignal.timeout(5000) });
+    if (response.ok) {
+      const data = await response.json();
+      const text = data.note_tweet?.note_tweet_results?.result?.text || data.note_tweet?.text || data.text;
+      const media = Array.isArray(data.mediaDetails) ? data.mediaDetails : (data.photos || []);
+      const photos = media.filter((entry) => !entry.type || entry.type === 'photo')
+        .map((entry) => entry.media_url_https || entry.url).filter((url) => typeof url === 'string' && url.startsWith('https://pbs.twimg.com/'));
+      if (typeof text === 'string' && text.trim()) {
+        return jsonResponse({ text, author: data.user?.name || '', photos });
+      }
+    }
+  } catch { /* Continue with oEmbed. */ }
   const endpoint = new URL('https://publish.twitter.com/oembed');
   endpoint.searchParams.set('url', `https://twitter.com/i/web/status/${id}`);
   endpoint.searchParams.set('omit_script', 'true');
