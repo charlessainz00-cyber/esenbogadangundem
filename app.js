@@ -104,6 +104,9 @@ function loadTwitterWidgets() {
 }
 
 function readerMarkup(text, link, isX = false) {
+  if (isX) {
+    return `<div class="inline-reader"><div class="reader-text">${esc(text)}</div><div class="reader-source">${safeLink(link, 'Orijinal gönderiyi aç')}</div></div>`;
+  }
   return `<div class="inline-reader"><div class="reader-text is-collapsed">${esc(text)}</div><button type="button" class="reader-toggle" aria-expanded="false" hidden>Daha fazla göster</button><div class="reader-source">${safeLink(link, isX?'Orijinal gönderiyi aç':'Orijinal haberi aç')}</div></div>`;
 }
 
@@ -112,6 +115,7 @@ function measureReaders(root) {
     root.querySelectorAll('.inline-reader').forEach((reader) => {
       const text = reader.querySelector('.reader-text');
       const button = reader.querySelector('.reader-toggle');
+      if (!button) return;
       if (button.getAttribute('aria-expanded') === 'true') return;
       button.hidden = text.scrollHeight <= text.clientHeight + 1;
     });
@@ -141,7 +145,7 @@ async function showNativeX(preview, id, link) {
   try {
     const twitter = await withTimeout(loadTwitterWidgets(), 12000);
     const post = await withTimeout(twitter.widgets.createTweet(id, slot, {
-      theme:'dark', dnt:true, lang:'tr', conversation:'none',
+      theme:'dark', dnt:true, lang:'tr', conversation:'none', width:550,
     }), 15000);
     if (!post) throw new Error('Gönderi görüntülenemedi.');
     preview.querySelector('.x-loading')?.remove();
@@ -208,7 +212,7 @@ function bindReaders(root) {
     button.disabled = true;
     try {
       const twitter = await loadTwitterWidgets();
-      const post = await twitter.widgets.createTweet(xPostId(preview.dataset.xUrl), slot, {theme:'dark', dnt:true, lang:'tr', conversation:'none'});
+      const post = await twitter.widgets.createTweet(xPostId(preview.dataset.xUrl), slot, {theme:'dark', dnt:true, lang:'tr', conversation:'none', width:550});
       if (!post) throw new Error('Görsel yüklenemedi.');
       button.textContent = 'Görseli gizle';
     } catch { slot.replaceChildren(); toast('X görseli yüklenemedi.'); }
@@ -240,7 +244,7 @@ function observeXPreviews(root) {
 function renderFollowups(item, canManage) {
   const list = Array.isArray(item.followups) ? item.followups : [];
   const entries = list.map((entry) => `<div class="follow"><h4>${esc(displayTitle(entry))}</h4>${entry.text?.trim()?readerMarkup(entry.text, entry.link, isXPost(entry.link)):isXPost(entry.link)?`<div class="post-preview follow-preview" data-x-preview data-x-url="${esc(entry.link)}"><a href="${esc(entry.link)}" target="_blank" rel="noopener noreferrer">Orijinal gönderiyi aç</a></div>`:`<div class="follow-preview-text">${safeLink(entry.link,'Orijinal haberi aç','follow-link')}</div>`}${canManage?`<div class="follow-edit"><button class="mini" data-edit-follow="${esc(item.id)}|${esc(entry.id)}">Düzenle</button><button class="mini danger" data-delete-follow="${esc(item.id)}|${esc(entry.id)}">Sil</button></div>`:''}</div>`).join('');
-  return `${list.length?`<div class="followups"><div class="follow-title">HABERİN DEVAMI · ${list.length}</div>${entries}</div>`:''}${canManage?`<div class="follow-admin"><div class="follow-title">BU HABERLE İLGİLİ DEVAM HABERİ EKLE</div><form class="follow-form" data-follow-form="${esc(item.id)}"><input name="title" maxlength="240" placeholder="Başlık (isteğe bağlı)"><input name="link" type="url" placeholder="https://kaynak.com/devam-haberi" required><textarea name="text" rows="3" placeholder="Paylaşma hakkınız olan haber metni (isteğe bağlı)"></textarea><button>Devam haberi ekle</button></form></div>`:''}`;
+  return `${list.length?`<div class="followups"><div class="follow-title">HABERİN DEVAMI · ${list.length}</div>${entries}</div>`:''}${canManage?`<div class="follow-admin"><div class="follow-title">BU HABERLE İLGİLİ DEVAM HABERİ EKLE</div><form class="follow-form" data-follow-form="${esc(item.id)}"><input name="title" maxlength="240" placeholder="Başlık (isteğe bağlı)"><input name="link" type="url" placeholder="https://kaynak.com/devam-haberi" required><button>Devam haberi ekle</button></form></div>`:''}`;
 }
 
 function renderAdminItems() {
@@ -406,7 +410,6 @@ function editItem(id) {
   $('#category').value = item.categoryId;
   $('#title').value = item.title || '';
   $('#link').value = item.link;
-  $('#newsText').value = item.text || '';
   $('#formHeading').textContent = 'Haberi düzenle';
   $('#saveNews').textContent = 'Değişiklikleri kaydet';
   $('#cancelEdit').classList.remove('hidden');
@@ -445,9 +448,7 @@ async function editFollowup(value) {
   const link = prompt('Devam haberinin bağlantısı',followup.link);
   if (link === null) return;
   if (!validUrl(link)) return toast('Geçerli bir http veya https bağlantısı girin.');
-  const text = prompt('Paylaşma hakkınız olan haber metni (isteğe bağlı)', followup.text || '');
-  if (text === null) return;
-  await syncRequest('PUT',{resource:'followup',itemId,followupId,title,link,text},'Devam haberi güncellendi.');
+  await syncRequest('PUT',{resource:'followup',itemId,followupId,title,link},'Devam haberi güncellendi.');
 }
 
 async function renameCategory(id) {
@@ -479,7 +480,7 @@ $('#loginForm').onsubmit = async (event) => {
 $('#logout').onclick = () => { adminKey=''; setAdmin(false); };
 $('#newsForm').onsubmit = async (event) => {
   event.preventDefault();
-  const payload = {categoryId:$('#category').value,title:$('#title').value.trim(),link:$('#link').value.trim(),text:$('#newsText').value.trim()};
+  const payload = {categoryId:$('#category').value,title:$('#title').value.trim(),link:$('#link').value.trim()};
   if (!validUrl(payload.link)) return setError('Geçerli bir http veya https haber bağlantısı girin.');
   const id = $('#itemId').value;
   await syncRequest(id?'PUT':'POST',id?{...payload,id}:payload,id?'Haber güncellendi.':'Haber eklendi.');

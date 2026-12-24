@@ -49,3 +49,10 @@
   .reader-text { font-size: 14px; }
   .post-preview[data-x-preview] { padding: 12px; }
 }
+
+/* Give X previews the available card width and let the embed set its height. */
+.story-preview .post-preview, .follow .post-preview {
+  width: 100%; max-width: none; height: auto; max-height: none; overflow: visible;
+}
+.post-preview .embed-slot { width: 100%; max-width: 100%; overflow: visible; }
+.post-preview .embed-slot iframe { display: block; max-width: 100%; margin: 0 auto; }
