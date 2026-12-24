@@ -13,7 +13,6 @@ let xPreviewObserver;
 let orderSaving = false;
 let navigationCleanup;
 const xTextRequests = new Map();
-const openFollowups = new Set();
 
 function readCachedState() {
   try {
@@ -167,15 +166,17 @@ async function loadXPreview(preview) {
   preview.innerHTML = '<span class="x-loading">X gönderisi yükleniyor…</span>';
   try {
     if (!xTextRequests.has(id)) {
-      const pending = withTimeout(fetch(`/.netlify/functions/news?x=${encodeURIComponent(id)}`), 6000)
+      const pending = withTimeout(fetch(`/.netlify/functions/news?x=${encodeURIComponent(id)}`), 20000)
         .then((response) => { if (!response.ok) throw new Error('X metni alınamadı.'); return response.json(); })
-        .then((data) => ({ text:typeof data.text === 'string' ? data.text : extractXText(data.html || ''), author:data.author || '' }))
+        .then((data) => ({ text:typeof data.text === 'string' ? data.text : extractXText(data.html || ''), author:data.author || '', photos:Array.isArray(data.photos) ? data.photos : [] }))
         .catch((error) => { xTextRequests.delete(id); throw error; });
       xTextRequests.set(id, pending);
     }
-    const { text, author } = await xTextRequests.get(id);
+    const { text, author, photos } = await xTextRequests.get(id);
     if (!text) throw new Error('X metni bulunamadı.');
-    preview.innerHTML = `${author?`<div class="reader-author">${esc(author)}</div>`:''}${readerMarkup(text, link, true)}<button type="button" class="reader-media" data-show-embed>Gönderi görselini göster</button><div class="embed-slot"></div>`;
+    const images = photos.filter((url) => typeof url === 'string' && url.startsWith('https://pbs.twimg.com/'))
+      .map((url) => `<img class="x-photo" src="${esc(url)}" alt="Gönderi görseli" loading="lazy" referrerpolicy="no-referrer">`).join('');
+    preview.innerHTML = `${author?`<div class="reader-author">${esc(author)}</div>`:''}${readerMarkup(text, link, true)}${images}<button type="button" class="reader-media" data-show-embed>Orijinal X ön izlemesini göster</button><div class="embed-slot"></div>`;
     measureReaders(preview);
     preview.dataset.xLoaded = 'true';
   } catch {
@@ -245,7 +246,7 @@ function observeXPreviews(root) {
 function renderFollowups(item, canManage) {
   const list = Array.isArray(item.followups) ? item.followups : [];
   const entries = list.map((entry) => `<div class="follow"><h4>${esc(displayTitle(entry))}</h4>${entry.text?.trim()?readerMarkup(entry.text, entry.link, isXPost(entry.link)):isXPost(entry.link)?`<div class="post-preview follow-preview" data-x-preview data-x-url="${esc(entry.link)}"><a href="${esc(entry.link)}" target="_blank" rel="noopener noreferrer">Orijinal gönderiyi aç</a></div>`:`<div class="follow-preview-text">${safeLink(entry.link,'Orijinal haberi aç','follow-link')}</div>`}${canManage?`<div class="follow-edit"><button class="mini" data-edit-follow="${esc(item.id)}|${esc(entry.id)}">Düzenle</button><button class="mini danger" data-delete-follow="${esc(item.id)}|${esc(entry.id)}">Sil</button></div>`:''}</div>`).join('');
-  return `${list.length?`<details class="followups" data-follow-group="${esc(item.id)}" ${openFollowups.has(item.id)?'open':''}><summary class="follow-title">HABERİN DEVAMI · ${list.length}</summary>${entries}</details>`:''}${canManage?`<div class="follow-admin"><div class="follow-title">BU HABERLE İLGİLİ DEVAM HABERİ EKLE</div><form class="follow-form" data-follow-form="${esc(item.id)}"><input name="title" maxlength="240" placeholder="Başlık (isteğe bağlı)"><input name="link" type="url" placeholder="https://kaynak.com/devam-haberi" required><button>Devam haberi ekle</button></form></div>`:''}`;
+  return `${list.length?`<div class="followups"><div class="follow-title">HABERİN DEVAMI · ${list.length}</div>${entries}</div>`:''}${canManage?`<div class="follow-admin"><div class="follow-title">BU HABERLE İLGİLİ DEVAM HABERİ EKLE</div><form class="follow-form" data-follow-form="${esc(item.id)}"><input name="title" maxlength="240" placeholder="Başlık (isteğe bağlı)"><input name="link" type="url" placeholder="https://kaynak.com/devam-haberi" required><button>Devam haberi ekle</button></form></div>`:''}`;
 }
 
 function renderAdminItems() {
@@ -320,16 +321,6 @@ function renderFeed() {
   $('#feed').querySelectorAll('[data-delete-follow]').forEach((button) => button.onclick = () => deleteFollowup(button.dataset.deleteFollow));
   $('#feed').querySelectorAll('[data-edit-follow]').forEach((button) => button.onclick = () => editFollowup(button.dataset.editFollow));
   bindReaders($('#feed'));
-  $('#feed').querySelectorAll('[data-follow-group]').forEach((group) => {
-    group.addEventListener('toggle', () => {
-      if (group.open) {
-        openFollowups.add(group.dataset.followGroup);
-        measureReaders(group);
-      } else {
-        openFollowups.delete(group.dataset.followGroup);
-      }
-    });
-  });
   observeXPreviews($('#feed'));
   $('#storyIndexList').querySelectorAll('[data-story-target]').forEach((link) => link.onclick = (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

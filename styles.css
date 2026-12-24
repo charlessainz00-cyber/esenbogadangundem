@@ -68,3 +68,13 @@
 @media (max-width: 620px) {
   .story-preview .reader-text { font-size: 15px; }
 }
+
+.x-photo {
+  display: block; width: 100%; height: auto; margin-top: 12px;
+  border-radius: 12px;
+}
+.follow .post-preview, .follow .inline-reader {
+  max-height: 270px; overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 65%, transparent 100%);
+}
+.follow h4 { margin-bottom: 8px; }
