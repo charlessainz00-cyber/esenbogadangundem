@@ -56,3 +56,15 @@
 }
 .post-preview .embed-slot { width: 100%; max-width: 100%; overflow: visible; }
 .post-preview .embed-slot iframe { display: block; max-width: 100%; margin: 0 auto; }
+
+.followups > summary { cursor: pointer; margin: 8px 0; }
+.followups[open] > summary { margin-bottom: 14px; }
+.followups > summary:focus-visible { outline: 2px solid #cda28f; outline-offset: 3px; }
+.story-preview .reader-text { font-size: 17px; line-height: 1.65; }
+@media (min-width: 900px) {
+  .layout { width: min(100% - 48px, 960px); }
+  .story-preview .post-preview .embed-slot iframe { zoom: 1.12; }
+}
+@media (max-width: 620px) {
+  .story-preview .reader-text { font-size: 15px; }
+}
