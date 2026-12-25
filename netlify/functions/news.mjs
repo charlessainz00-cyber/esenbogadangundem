@@ -8,8 +8,6 @@ export default async (request) => {
   const store = getStore({ name: STORE_NAME, consistency: 'strong' });
 
   if (request.method === "GET") {
-    const xId = new URL(request.url).searchParams.get('x');
-    if (xId !== null) return getXText(xId);
     return jsonResponse(await readState(store));
   }
 
@@ -61,65 +59,6 @@ export default async (request) => {
 
   return jsonResponse({ message: "Method desteklenmiyor." }, 405);
 };
-
-// Use X's public oEmbed response. Never accept a remote URL from the caller.
-async function getXText(id) {
-  if (!/^\d{1,25}$/.test(id)) return jsonResponse({ message: 'Geçersiz gönderi.' }, 400);
-  // An optional X API app token provides long-post text when available.
-  const token = process.env.X_BEARER_TOKEN;
-  if (token) {
-    try {
-      const endpoint = new URL(`https://api.x.com/2/tweets/${id}`);
-      endpoint.searchParams.set('tweet.fields', 'note_tweet,text,author_id');
-      endpoint.searchParams.set('expansions', 'author_id');
-      endpoint.searchParams.set('user.fields', 'name');
-      const response = await fetch(endpoint, {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(5000),
-      });
-      if (response.ok) {
-        const data = await response.json();
-        const text = data.data?.note_tweet?.text || data.data?.text;
-        if (typeof text === 'string' && text.trim()) {
-          const author = data.includes?.users?.find((user) => user.id === data.data.author_id)?.name || '';
-          return jsonResponse({ text, author });
-        }
-      }
-    } catch { /* Fall back to public oEmbed. */ }
-  }
-  // Public X embed data can include text and photos missing from oEmbed.
-  try {
-    const endpoint = new URL('https://cdn.syndication.twimg.com/tweet-result');
-    const embedToken = (Number(id) / 1e15 * Math.PI).toString(36).replace(/(0+|\.)/g, '');
-    endpoint.searchParams.set('id', id);
-    endpoint.searchParams.set('token', embedToken);
-    endpoint.searchParams.set('lang', 'tr');
-    const response = await fetch(endpoint, { signal: AbortSignal.timeout(5000) });
-    if (response.ok) {
-      const data = await response.json();
-      const text = data.note_tweet?.note_tweet_results?.result?.text || data.note_tweet?.text || data.text;
-      const media = Array.isArray(data.mediaDetails) ? data.mediaDetails : (data.photos || []);
-      const photos = media.filter((entry) => !entry.type || entry.type === 'photo')
-        .map((entry) => entry.media_url_https || entry.url).filter((url) => typeof url === 'string' && url.startsWith('https://pbs.twimg.com/'));
-      if (typeof text === 'string' && text.trim()) {
-        return jsonResponse({ text, author: data.user?.name || '', photos });
-      }
-    }
-  } catch { /* Continue with oEmbed. */ }
-  const endpoint = new URL('https://publish.twitter.com/oembed');
-  endpoint.searchParams.set('url', `https://twitter.com/i/web/status/${id}`);
-  endpoint.searchParams.set('omit_script', 'true');
-  endpoint.searchParams.set('dnt', 'true');
-  try {
-    const response = await fetch(endpoint, { signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return jsonResponse({ message: 'Gönderi metni alınamadı.' }, 502);
-    const data = await response.json();
-    if (typeof data.html !== 'string') return jsonResponse({ message: 'Gönderi metni bulunamadı.' }, 404);
-    return jsonResponse({ html: data.html, author: typeof data.author_name === 'string' ? data.author_name : '' });
-  } catch {
-    return jsonResponse({ message: 'Gönderi metni alınamadı.' }, 502);
-  }
-}
 
 async function handleMoveItem(store, payload) {
   if (typeof payload?.id !== 'string' || !['up', 'down'].includes(payload.direction)) {
