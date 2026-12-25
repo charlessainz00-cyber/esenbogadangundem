@@ -48,12 +48,6 @@ function isXPost(value) {
   try { const url = new URL(value); return ['x.com','www.x.com','twitter.com','www.twitter.com'].includes(url.hostname) && /\/status\/\d+/.test(url.pathname); } catch { return false; }
 }
 function displayTitle(item) { return item.title?.trim() || (isXPost(item.link) ? 'X gönderisi' : 'Başlıksız haber'); }
-const storyDateFormatter = new Intl.DateTimeFormat('tr-TR', { dateStyle:'medium', timeStyle:'short', timeZone:'Europe/Istanbul' });
-function storyDate(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : `<time datetime="${esc(date.toISOString())}">${esc(storyDateFormatter.format(date))}</time>`;
-}
 function setError(message = '') { const el = $('#errorMessage'); el.textContent = message; el.classList.toggle('hidden', !message); }
 function toast(message) { const el = $('#toast'); el.textContent = message; el.classList.add('show'); clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove('show'), 2300); }
 function categories() { return state.categories?.length ? state.categories : DEFAULT_CATEGORIES; }
@@ -167,6 +161,17 @@ async function loadXPreview(preview) {
 function bindReaders(root) {
   measureReaders(root);
   root.onclick = async (event) => {
+    const followToggle = event.target.closest('[data-toggle-followups]');
+    if (followToggle) {
+      const group = followToggle.closest('.followups');
+      const list = group.querySelector('.follow-list');
+      const expanded = followToggle.getAttribute('aria-expanded') !== 'true';
+      list.classList.toggle('is-collapsed', !expanded);
+      list.inert = !expanded;
+      group.querySelectorAll('[data-toggle-followups]').forEach((button) => button.setAttribute('aria-expanded', String(expanded)));
+      group.querySelector('.follow-toggle').textContent = expanded ? 'Devam haberlerini daralt' : 'Devam haberlerinin tamamını göster';
+      return;
+    }
     const retry = event.target.closest('[data-retry-x]');
     if (retry) {
       const preview = retry.closest('[data-x-preview]');
@@ -210,7 +215,7 @@ function observeXPreviews(root) {
 function renderFollowups(item, canManage) {
   const list = Array.isArray(item.followups) ? item.followups : [];
   const entries = list.map((entry) => `<div class="follow"><h4>${esc(displayTitle(entry))}</h4>${entry.text?.trim() && !isXPost(entry.link)?readerMarkup(entry.text, entry.link, isXPost(entry.link)):isXPost(entry.link)?`<div class="post-preview follow-preview" data-x-preview data-x-url="${esc(entry.link)}"><a href="${esc(entry.link)}" target="_blank" rel="noopener noreferrer">Orijinal gönderiyi aç</a></div>`:`<div class="follow-preview-text">${safeLink(entry.link,'Orijinal haberi aç','follow-link')}</div>`}${canManage?`<div class="follow-edit"><button class="mini" data-edit-follow="${esc(item.id)}|${esc(entry.id)}">Düzenle</button><button class="mini danger" data-delete-follow="${esc(item.id)}|${esc(entry.id)}">Sil</button></div>`:''}</div>`).join('');
-  return `${list.length?`<div class="followups"><div class="follow-title">HABERİN DEVAMI · ${list.length}</div>${entries}</div>`:''}${canManage?`<div class="follow-admin"><div class="follow-title">BU HABERLE İLGİLİ DEVAM HABERİ EKLE</div><form class="follow-form" data-follow-form="${esc(item.id)}"><input name="title" maxlength="240" placeholder="Başlık (isteğe bağlı)"><input name="link" type="url" placeholder="https://kaynak.com/devam-haberi" required><button>Devam haberi ekle</button></form></div>`:''}`;
+  return `${list.length?`<div class="followups"><button type="button" class="follow-title follow-heading" data-toggle-followups aria-expanded="false" aria-controls="follow-list-${esc(item.id)}">HABERİN DEVAMI · ${list.length}</button><div class="follow-list is-collapsed" id="follow-list-${esc(item.id)}" inert>${entries}</div><button type="button" class="reader-toggle follow-toggle" data-toggle-followups aria-expanded="false" aria-controls="follow-list-${esc(item.id)}">Devam haberlerinin tamamını göster</button></div>`:''}${canManage?`<div class="follow-admin"><div class="follow-title">BU HABERLE İLGİLİ DEVAM HABERİ EKLE</div><form class="follow-form" data-follow-form="${esc(item.id)}"><input name="title" maxlength="240" placeholder="Başlık (isteğe bağlı)"><input name="link" type="url" placeholder="https://kaynak.com/devam-haberi" required><button>Devam haberi ekle</button></form></div>`:''}`;
 }
 
 function renderAdminItems() {
@@ -277,7 +282,7 @@ function renderFeed() {
     const preview = item.text?.trim() && !isXPost(item.link) ? readerMarkup(item.text, item.link, isXPost(item.link)) : isXPost(item.link)
       ? `<div class="post-preview" data-x-preview data-x-url="${esc(item.link)}"><a href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">Orijinal gönderiyi aç</a></div>`
       : safeLink(item.link, 'Haberi aç');
-    return `<article id="story-${esc(item.id)}" class="story" tabindex="-1"><div class="story-meta"><span class="tag">${esc(category)}</span>${storyDate(item.createdAt)}${canManage?`<div class="story-actions"><button class="mini" data-edit-item="${esc(item.id)}">Düzenle</button><button class="mini danger" data-delete-item="${esc(item.id)}">Sil</button></div>`:''}</div><h3 class="story-title">${esc(displayTitle(item))}</h3><div class="story-preview">${preview}</div>${renderFollowups(item,canManage)}</article>`;
+    return `<article id="story-${esc(item.id)}" class="story" tabindex="-1"><div class="story-meta"><span class="tag">${esc(category)}</span>${canManage?`<div class="story-actions"><button class="mini" data-edit-item="${esc(item.id)}">Düzenle</button><button class="mini danger" data-delete-item="${esc(item.id)}">Sil</button></div>`:''}</div><h3 class="story-title">${esc(displayTitle(item))}</h3><div class="story-preview">${preview}</div>${renderFollowups(item,canManage)}</article>`;
   }).join('');
   $('#feed').querySelectorAll('[data-edit-item]').forEach((button) => button.onclick = () => editItem(button.dataset.editItem));
   $('#feed').querySelectorAll('[data-delete-item]').forEach((button) => button.onclick = () => deleteItem(button.dataset.deleteItem));
@@ -460,8 +465,6 @@ $('#categoryForm').onsubmit = async (event) => {
   if (await syncRequest('POST', {resource:'category', name}, 'Kategori eklendi.')) $('#newCategory').value = '';
 };
 const cachedState = readCachedState();
-// Keep the desktop index compact so the first story appears immediately.
-if (window.matchMedia('(max-width: 620px)').matches) $('#storyIndex').open = true;
 if (cachedState) {
   state = cachedState;
   $('#connection').textContent = '● Güncelleniyor';

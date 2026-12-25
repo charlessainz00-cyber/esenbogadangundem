@@ -66,7 +66,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tag { border-radius: 999px; background: var(--surface); color: var(--gold); padding: 4px 10px; font-weight: 600; }
 .story-actions { margin-left: auto; flex-wrap: wrap; }
 .story-title {
-  margin: 12px 0; font-size: clamp(21px, 3vw, 25px); line-height: 1.32;
+  margin: 12px 0; font-size: clamp(19px, 2.6vw, 23px); line-height: 1.35;
   letter-spacing: -.025em; text-wrap: pretty; overflow-wrap: anywhere;
 }
 .story-preview { min-width: 0; }
@@ -102,10 +102,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .story-index-head { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .story-index-head { cursor: pointer; list-style: none; }
-.story-index-head::after { content: "⌄"; color: var(--gold); font-size: 18px; }
-.story-index[open] > .story-index-head::after { content: "⌃"; }
 .story-index-head span { margin-left: auto; }
-.story-index:not([open]) > .story-index-head { padding-bottom: 0; border-bottom: 0; }
+.follow-heading { display: block; border: 0; background: transparent; padding: 0; text-align: left; }
+.follow-list.is-collapsed {
+  max-height: 300px; overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 100%);
+}
+.follow-toggle { margin: 10px 0 0; }
 .story-index-head h2, .panel-head h2, .category-manager-head h3, .admin-list-head h3 { margin: 0; }
 .story-index-head h2, .panel-head h2 { font-size: 20px; }
 .story-index-head span, .admin-list-head, .admin-story small { color: var(--secondary); font-size: 13px; }
@@ -159,7 +162,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .mark { width: 36px; height: 36px; }
   .layout { width: calc(100% - 28px); }
   .story, .admin { padding: 14px; }
-  .story-title { font-size: 20px; }
+  .story-title { font-size: 19px; }
   .post-preview[data-x-preview] { padding: 6px; }
   .form-grid, .login-row, .follow-form { grid-template-columns: 1fr; }
   .admin-story { align-items: flex-start; flex-direction: column; }
