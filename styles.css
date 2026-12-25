@@ -78,19 +78,26 @@
 }
 .follow h4 { margin-bottom: 8px; }
 
-/* Expand the main preview into the available space, keeping its left edge fixed. */
-.story-preview .post-preview[data-x-preview] {
-  margin-left: 0; margin-right: 0; padding-left: 12px; padding-right: 12px;
-  background: #111;
+/* Keep native X embeds centered at their natural size. */
+.story-preview .post-preview[data-x-preview], .follow .post-preview[data-x-preview] {
+  margin: 12px auto 0; padding: 16px; background: #111;
 }
-.story-preview .native-x { container-type: inline-size; }
-.story-preview .native-x iframe { margin-left: 0; margin-right: auto; }
-@container (min-width: 650px) {
-  .story-preview .native-x iframe { zoom: 1.15; }
-}
-@container (min-width: 760px) {
-  .story-preview .native-x iframe { zoom: 1.35; }
-}
-.story-preview .inline-reader .reader-text {
-  max-width: none; font-size: clamp(15px, 2vw, 18px); line-height: 1.7;
+.post-preview .native-x { width: 100%; }
+.post-preview .native-x iframe { display: block; max-width: 100%; margin: 0 auto; }
+.story-preview .reader-text { font-size: 17px; line-height: 1.65; }
+body { font-size: 16px; line-height: 1.5; }
+.story .story-title { font-size: 26px; line-height: 1.3; margin-right: 0; }
+.story-meta, .tag, .field span, .story-index-category { font-size: 13px; }
+.eyebrow, .follow-title { font-size: 12px; }
+.filter, .button, .mini, .story-index-go, .reader-toggle, .reader-media { font-size: 14px; }
+.story-index-title, .admin-story b, .follow h4 { font-size: 16px; }
+.story-link, .follow-link, .reader-source a { font-size: 14px; }
+.story-index-head h2 { font-size: 20px; }
+.story-index-head span, .admin-list-head, .admin-story small { font-size: 14px; }
+.story-index-row { min-height: 64px; }
+.story-actions { position: static; justify-content: flex-end; margin-bottom: 6px; }
+@media (max-width: 620px) {
+  .story .story-title { font-size: 21px; padding-top: 0; }
+  .story-preview .post-preview[data-x-preview], .follow .post-preview[data-x-preview] { padding: 8px; }
+  .story-preview .reader-text { font-size: 16px; }
 }
