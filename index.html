@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101010">
-  <title>Gündem Panosu</title>
+  <meta name="theme-color" content="#111820">
+  <title>Esenboğa Gündem</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="top"><a class="brand" href="#"><span class="mark">g.</span><span>gündem<small>haber panosu</small></span></a><div class="top-right"><span id="connection" class="status">● Bağlanıyor</span><button id="adminToggle" class="button ghost">Yönetici girişi</button></div></header>
+  <header class="top"><a class="brand" href="#"><span class="mark">EB</span><span>Esenboğa Gündem<small>Ankara · Haber panosu</small></span></a><div class="top-right"><span id="connection" class="status">● Bağlanıyor</span><button id="adminToggle" class="button ghost">Yönetici girişi</button></div></header>
   <main class="layout">
     <section class="filters" id="filters" aria-label="Haber kategorileri"></section>
     <section id="adminPanel" class="admin hidden">
@@ -32,10 +32,10 @@
       <p id="errorMessage" class="error hidden" role="alert"></p>
     </section>
     <section class="feed-head"><div class="eyebrow">SON HABERLER</div><h2 id="feedTitle" class="visually-hidden" aria-live="polite">Haberler yükleniyor…</h2></section>
-    <section id="storyIndex" class="story-index hidden" aria-labelledby="storyIndexTitle">
-      <div class="story-index-head"><h2 id="storyIndexTitle">Haber başlıkları</h2><span id="storyIndexCount"></span></div>
+    <details id="storyIndex" class="story-index hidden" aria-labelledby="storyIndexTitle">
+      <summary class="story-index-head"><h2 id="storyIndexTitle">Haber başlıkları</h2><span id="storyIndexCount"></span></summary>
       <ol id="storyIndexList" class="story-index-list"></ol>
-    </section>
+    </details>
     <section id="feed" class="feed" aria-live="polite"></section>
     <div id="empty" class="empty hidden">Bu kategoride henüz haber yok.</div>
   </main>

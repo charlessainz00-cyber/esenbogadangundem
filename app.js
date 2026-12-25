@@ -48,6 +48,12 @@ function isXPost(value) {
   try { const url = new URL(value); return ['x.com','www.x.com','twitter.com','www.twitter.com'].includes(url.hostname) && /\/status\/\d+/.test(url.pathname); } catch { return false; }
 }
 function displayTitle(item) { return item.title?.trim() || (isXPost(item.link) ? 'X gönderisi' : 'Başlıksız haber'); }
+const storyDateFormatter = new Intl.DateTimeFormat('tr-TR', { dateStyle:'medium', timeStyle:'short', timeZone:'Europe/Istanbul' });
+function storyDate(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : `<time datetime="${esc(date.toISOString())}">${esc(storyDateFormatter.format(date))}</time>`;
+}
 function setError(message = '') { const el = $('#errorMessage'); el.textContent = message; el.classList.toggle('hidden', !message); }
 function toast(message) { const el = $('#toast'); el.textContent = message; el.classList.add('show'); clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove('show'), 2300); }
 function categories() { return state.categories?.length ? state.categories : DEFAULT_CATEGORIES; }
@@ -270,8 +276,8 @@ function renderFeed() {
     const canManage = Boolean(adminKey);
     const preview = item.text?.trim() && !isXPost(item.link) ? readerMarkup(item.text, item.link, isXPost(item.link)) : isXPost(item.link)
       ? `<div class="post-preview" data-x-preview data-x-url="${esc(item.link)}"><a href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">Orijinal gönderiyi aç</a></div>`
-      : safeLink(item.link, 'Haberi aç ↗');
-    return `<article id="story-${esc(item.id)}" class="story" tabindex="-1"><div class="story-meta"><span class="tag">${esc(category)}</span></div>${canManage?`<div class="story-actions"><button class="mini" data-edit-item="${esc(item.id)}">Düzenle</button><button class="mini danger" data-delete-item="${esc(item.id)}">Sil</button></div>`:''}<h3 class="story-title">${esc(displayTitle(item))}</h3><div class="story-preview">${preview}</div>${renderFollowups(item,canManage)}</article>`;
+      : safeLink(item.link, 'Haberi aç');
+    return `<article id="story-${esc(item.id)}" class="story" tabindex="-1"><div class="story-meta"><span class="tag">${esc(category)}</span>${storyDate(item.createdAt)}${canManage?`<div class="story-actions"><button class="mini" data-edit-item="${esc(item.id)}">Düzenle</button><button class="mini danger" data-delete-item="${esc(item.id)}">Sil</button></div>`:''}</div><h3 class="story-title">${esc(displayTitle(item))}</h3><div class="story-preview">${preview}</div>${renderFollowups(item,canManage)}</article>`;
   }).join('');
   $('#feed').querySelectorAll('[data-edit-item]').forEach((button) => button.onclick = () => editItem(button.dataset.editItem));
   $('#feed').querySelectorAll('[data-delete-item]').forEach((button) => button.onclick = () => deleteItem(button.dataset.deleteItem));
@@ -454,6 +460,8 @@ $('#categoryForm').onsubmit = async (event) => {
   if (await syncRequest('POST', {resource:'category', name}, 'Kategori eklendi.')) $('#newCategory').value = '';
 };
 const cachedState = readCachedState();
+// Keep the desktop index compact so the first story appears immediately.
+if (window.matchMedia('(max-width: 620px)').matches) $('#storyIndex').open = true;
 if (cachedState) {
   state = cachedState;
   $('#connection').textContent = '● Güncelleniyor';
